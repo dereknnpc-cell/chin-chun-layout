@@ -42,6 +42,7 @@ test('2.5D copy stays in its source floor collection and preserves the complete 
   assert.equal(result.ok,true);assert.equal(ctx.equipment.length,1);assert.equal(ctx.equipment_2f.length,2);
   const copy=ctx.equipment_2f[1];
   assert.notEqual(copy.id,original.id);assert.equal(copy.code,'UP-1-COPY');
+  assert.equal(copy.photoModelCode,original.code);
   assert.equal(copy.x,5);assert.equal(copy.y,6);assert.equal(copy.rotation,original.rotation);
   assert.equal(JSON.stringify(copy.model),JSON.stringify(original.model));assert.notEqual(copy.model,ctx.equipment_2f[0].model);
   assert.deepEqual(ctx.actions.map(q=>q[0]),['history','select','save','render']);

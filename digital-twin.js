@@ -23,8 +23,10 @@
   // Rendering preferences live only in this view, never in layoutData.
   let engineMode='three',threeView=null,threeSceneCache=null,threeNeedsFit=true,allFaces=false,engineError=false;
   let closeTwinMenus=()=>{};
+  let perspective=false;
   const usingThree=()=>engineMode==='three' && Boolean(threeView);
   const zh = {
+    estimatedModel:'依照片建模，細部尺寸估算，待現場量測。',
     dieCutPhoto:'Die Cut（未編號）：機身與入料端全部在下方擴建區，不進入原建物；出料經原建物牆洞，送至 L4-1 左方收集區。此段已填高，室內比擴建區高 0.50 m（已確認），不套用其他區域的 1.5 m 高差。模型依八張照片示意，綠色帶面、白色壓床、深灰側罩、黃色護網與側控制櫃隨 2D 位置、占地及旋轉聯動。牆洞、收集桌、局部填高範圍及機高約 2.34 m 為示意，待量測；桌子不算機身。',
     dieCutDisconnected:'目前 2D 位置／方向與原建物牆面或 L4-1 左側不匹配，已停用穿牆連接示意，請回 2D 核對。',
     dieCutFeed:'擴建區入料',dieCutCollect:'原建物收集區 · L4-1 左方',dieCutOpening:'出料牆洞（示意）',dieCutLevel:'局部填高 · 高差 0.50 m',
@@ -57,6 +59,7 @@
     updated:'已載入目前圖面', floor1:'1F 主廠房', floor2:'2F 夾層', focus:'設備特寫', photo:'M2-1 整線長 31.30 m；收放料架依尺寸圖建模。\n烘箱依獨立圖面配置；兩端與烘箱之間的銜接位置為示意。', a1Photo:'A1-1 依新照片重畫：右端綠色輸送帶入料，經加工滾輪與靠右的大輪，帶材斜向左端取料滾輪。方向已確認；部件尺寸與高度仍是照片估算。', a1Entrance:'入料（綠色輸送帶）', a1Collection:'取料（銀色滾輪）', feed:'入料（兩人端）', collect:'收料（一人端）', ramp:'坡道高差：約 1.50 m（廠內高、廠外低）', rampInside:'廠內 +1.5m', rampOutside:'廠外 0m', officeSteps:'辦公室入口台階跟隨 DOOR-1800 位置；階高為照片示意，待現場量測。', dockSite:'西側上貨月台依照片示意；廠內高於外側約 1.5 m。'
   };
   const th = {
+    estimatedModel:'จำลองจากภาพถ่าย ขนาดรายละเอียดเป็นค่าประมาณ รอวัดจริง',
     dieCutPhoto:'Die Cut (ยังไม่มีหมายเลข): ตัวเครื่องและจุดป้อนอยู่ในอาคารต่อเติมด้านล่างทั้งหมด ไม่เข้าอาคารเดิม ส่งงานผ่านช่องผนังไปยังพื้นที่รับงานด้านซ้ายของ L4-1 บริเวณนี้ถมพื้นแล้ว ต่างระดับเพียง 0.50 ม. (ยืนยันแล้ว) ไม่ใช้ระดับต่าง 1.5 ม. ของบริเวณอื่น จำลองจากภาพ 8 ภาพ มีสายพานเขียว เครื่องกดขาว ฝาข้างเทาเข้ม รั้วเหลืองและตู้ควบคุม ตามตำแหน่ง ขนาดฐานและมุมใน 2D ขนาดช่อง โต๊ะ พื้นถมเฉพาะจุดและความสูงเครื่องประมาณ 2.34 ม. เป็นภาพประมาณ รอวัดจริง โต๊ะไม่ใช่ตัวเครื่อง',
     dieCutDisconnected:'ตำแหน่ง/ทิศใน 2D ไม่ตรงกับผนังหรือพื้นที่ซ้ายของ L4-1 จึงไม่แสดงการเชื่อมผ่านผนัง กรุณาตรวจแปลน 2D',
     dieCutFeed:'ป้อนเข้าในอาคารต่อเติม',dieCutCollect:'พื้นที่รับงานในอาคารเดิม · ซ้าย L4-1',dieCutOpening:'ช่องส่งงาน (ประมาณ)',dieCutLevel:'พื้นถมเฉพาะจุด · ต่าง 0.50 ม.',
@@ -102,7 +105,7 @@
   });
   zh.buildingRoof='外棚屋頂';th.buildingRoof='หลังคาอาคารต่อเติม';
   zh.engine='顯示引擎';th.engine='ตัวแสดงผล';
-  zh.threeEngine='Three.js · 正交';th.threeEngine='Three.js · ออร์โธกราฟิก';
+  zh.threeEngine='Three.js · 3D';th.threeEngine='Three.js · 3D';
   zh.legacyEngine='舊版對照';th.legacyEngine='รุ่นเดิมสำหรับเทียบ';
   zh.topView='正上方俯視';th.topView='มองจากด้านบน';
   Object.assign(zh,{viewMenu:'視角',displayMenu:'顯示',infoMenu:'資訊',menuClose:'收合',closeControls:'收合選項'});
@@ -111,7 +114,9 @@
   th.threeHelp='สัมผัส: นิ้วเดียวเลื่อน · สองนิ้วลากซ้ายขวา/บิดเพื่อหมุน ลากขึ้นลงปรับมุมก้ม กาง/หุบเพื่อซูม เมาส์: ลากซ้ายเลื่อน · ลากขวาหมุน · ล้อซูม · ⌘/Shift＋ล้อหมุน · ⌥＋ล้อปรับมุมก้ม · 0 คืนมุม';
   zh.help='觸控：單指平移 · 雙指滑動／扭轉調整視角、張合縮放。'+zh.help;
   th.help='สัมผัส: นิ้วเดียวเลื่อน · สองนิ้วลาก/บิดปรับมุมมอง กาง/หุบซูม '+th.help;
-  zh.threeReady='Three.js 正交相機 · 2D 資料唯讀';th.threeReady='กล้องออร์โธกราฟิก Three.js · อ่านข้อมูล 2D เท่านั้น';
+  zh.perspective='3D 透視';th.perspective='3D มุมมองแบบทัศนมิติ';
+  zh.perspectiveReady='3D 透視 · 尺寸以標註為準';th.perspectiveReady='3D มุมมองแบบทัศนมิติ · ใช้ขนาดตามตัวเลข';
+  zh.threeReady='3D 正交 · 機台同步 2D';th.threeReady='3D ออร์โธกราฟิก · ซิงค์เครื่องกับ 2D';
   zh.threeFailed='此裝置無法啟動 Three.js，已切回舊版；2D 資料未更動。';th.threeFailed='เริ่ม Three.js ไม่ได้ จึงใช้รุ่นเดิม ข้อมูล 2D ไม่เปลี่ยน';
   zh.photoDirections='照片方位';th.photoDirections='ทิศทางจากภาพ';
   zh.photoFeed='入料端';th.photoFeed='ป้อนเข้า';
@@ -183,7 +188,10 @@
     dieGround=dieSite || (floor==='1F'?window.ChinChunModels?.dieCutSite?.({...data,equipment:(data.equipment || []).map(q=>referenceCode(q)==='DIE CUT'?{...q,rotation:0}:q)}):null);
     const add = (item,type,points,z,color) => scene.push({item,type,points,z,color,model:window.ChinChunBoiler?.surroundFaces(item) || (type==='equipment'?window.ChinChunModels?.build(item):null)});
     if(floor==='2F') (data.mezzanine_2f?.zones || []).forEach(item=>add(item,'zone',rect(item),.04,'#91afac'));
-    (floor==='2F' ? data.equipment_2f || [] : data.equipment || []).forEach(item => {
+    (floor==='2F' ? data.equipment_2f || [] : data.equipment || []).forEach(cad => {
+      // Older plans show only the machine body. Centre the complete line on its CAD anchor.
+      const item=referenceCode(cad)==='M2-1' && !cad.m2_length_3130_20261105 && [25,28,30].includes(Number(cad.width))
+        ? {...cad,x:n(cad.x)+(Number(cad.width)-31.3)/2,width:31.3} : cad;
       const category = item.category || '';
       const z = isRamp(item) ? factoryRise : category==='Door' ? (/ROLL/i.test(item.code || '') ? 2.7 : 2.1) : category==='Window' ? .25 : /Furniture|Office/.test(category) ? .9 : 1.7;
       const offset=window.ChinChunModels?.rotationOffset?.(item) || 0;
@@ -193,6 +201,7 @@
         points.forEach(p=>{p[0]-=center[0];});
       }
       add(item,'equipment',points,z,item.color || '#719f95');
+      if(item!==cad)scene.at(-1).cad=cad;
     });
     (data.columns || []).filter(item => !item.floor || item.floor===floor).forEach(item => add(item,'column',rect(item,true),3.2,'#b7c8b9'));
     (data.walls || []).filter(item => (item.floor || '1F')===floor).forEach(item => {
@@ -854,8 +863,10 @@
   function updateEngineInfo() {
     if(!dialog)return;
     const select=dialog.querySelector('#twinEngine');if(select)select.value=engineMode;
-    const status=dialog.querySelector('#twinEngineStatus');if(status)status.textContent=engineError?t('threeFailed'):engineMode==='three'?t('threeReady'):t('legacyEngine');
+    const status=dialog.querySelector('#twinEngineStatus');if(status)status.textContent=engineError?t('threeFailed'):engineMode==='three'?t(perspective?'perspectiveReady':'threeReady'):t('legacyEngine');
     const help=dialog.querySelector('[data-twin-text="help"]');if(help)help.textContent=t(engineMode==='three'?'threeHelp':'help');
+    const toggle=dialog.querySelector('#twinPerspective');
+    if(toggle){toggle.hidden=engineMode!=='three';toggle.setAttribute('aria-pressed',String(perspective));}
     const top=dialog.querySelector('#twinTopView');if(top)top.hidden=engineMode!=='three';
   }
   function switchEngine(mode,failed=false) {
@@ -876,6 +887,7 @@
         if(!selected && detail){detail=false;threeNeedsFit=true;}
         updateInfo();requestDraw();
       }});
+      threeView.setPerspective?.(perspective);
       threeView.setAngles(angle*Math.PI/2,pitch);
       dialog.querySelector('.twin-stage').prepend(threeView.element);
       threeView.setEnabled(true);threeNeedsFit=true;updateEngineInfo();
@@ -931,7 +943,7 @@
     const tiles=(r,z)=>{
       const left=Math.max(r.x,b.x0),right=Math.min(r.x+r.width,b.x1),top=Math.max(r.y,b.y0),bottom=Math.min(r.y+r.height,b.y1);
       for(let x=Math.floor(left/5)*5;x<right;x+=5)for(let y=Math.floor(top/5)*5;y<bottom;y+=5)
-        surface([[Math.max(left,x),Math.max(top,y),z],[Math.min(right,x+5),Math.max(top,y),z],[Math.min(right,x+5),Math.min(bottom,y+5),z],[Math.max(left,x),Math.min(bottom,y+5),z]],Math.round(x/5+y/5)%2?'#bdc6ac':'#c8ceb6');
+        surface([[Math.max(left,x),Math.max(top,y),z],[Math.min(right,x+5),Math.max(top,y),z],[Math.min(right,x+5),Math.min(bottom,y+5),z],[Math.max(left,x),Math.min(bottom,y+5),z]],Math.round(x/5+y/5)%2?'#b3b7b4':'#b7bbb8');
     };
     tiles({x:b.x0,y:b.y0,width:b.x1-b.x0,height:b.y1-b.y0},0);
     if(floor==='1F'){
@@ -1087,7 +1099,7 @@
     const x0=Math.ceil(b.x0/5)*5,y0=Math.ceil(b.y0/5)*5;
     // Alternating stone tiles create the JRPG diorama ground without changing CAD dimensions.
     for(let x=x0;x<b.x1-5;x+=5)for(let y=y0;y<b.y1-5;y+=5){
-      polygon([[x,y],[x+5,y],[x+5,y+5],[x,y+5]].map(p=>project(p)),(Math.round(x/5+y/5)%2)?'#bdc6ac':'#c8ceb6','#a6b499');
+      polygon([[x,y],[x+5,y],[x+5,y+5],[x,y+5]].map(p=>project(p)),(Math.round(x/5+y/5)%2)?'#b3b7b4':'#b7bbb8','#a6b499');
     }
     if(floor==='1F'){
       const building=window.ChinChunBuilding?.get(data);
@@ -1145,9 +1157,10 @@
   }
   function updateInfo() {
     const s=selected, item=s?.item;
+    const thai=document.documentElement.lang.startsWith('th');
     dialog.querySelector('#twinName').textContent=item ? (item.code || item.name || item.id) : t('select');
     const displayRotation=item?n(item.rotation)+(window.ChinChunModels?.rotationOffset?.(item) || 0):0;
-    dialog.querySelector('#twinDetails').textContent=item ? `${t(s.type)} · ${item.name || item.id}\n${t('position')}: ${n(item.x ?? item.x1).toFixed(2)}, ${n(item.y ?? item.y1).toFixed(2)} m\n${t('size')}: ${s.type==='wall'?Math.hypot(n(item.x2)-n(item.x1),n(item.y2)-n(item.y1)).toFixed(2)+' × '+n(item.thickness,.2).toFixed(2):n(item.width).toFixed(2)+' × '+n(item.height).toFixed(2)} m\n${t('rotation')}: ${displayRotation.toFixed(0)}°` : t('empty');
+    dialog.querySelector('#twinDetails').textContent=item ? `${t(s.type)} · ${item.name || item.id}\n${s.cad?(thai?'พิกัด 3D':'3D 座標'):t('position')}: ${n(item.x ?? item.x1).toFixed(2)}, ${n(item.y ?? item.y1).toFixed(2)} m\n${s.cad?(thai?'ขนาด 3D':'3D 整線'):t('size')}: ${s.type==='wall'?Math.hypot(n(item.x2)-n(item.x1),n(item.y2)-n(item.y1)).toFixed(2)+' × '+n(item.thickness,.2).toFixed(2):n(item.width).toFixed(2)+' × '+n(item.height).toFixed(2)} m\n${t('rotation')}: ${displayRotation.toFixed(0)}°` : t('empty');
     const building=window.ChinChunBuilding?.get(data),roofButton=dialog.querySelector('#twinRoof');
     roofButton.hidden=!building || floor!=='1F';roofButton.setAttribute('aria-pressed',String(buildingRoof));
     const photoButton=dialog.querySelector('#twinPhotoDirections');photoButton.hidden=!building || floor!=='1F';photoButton.setAttribute('aria-pressed',String(photoDirections));
@@ -1170,7 +1183,8 @@
       dialog.querySelector('#twinDetails').textContent+='\n'+t('restroomNote');
       if(window.ChinChunModels?.restroomLayout?.(item)?.compact)dialog.querySelector('#twinDetails').textContent+='\n⚠ '+t('restroomCompact');
     }
-    if(s?.model && s.type==='equipment' && !restroom)dialog.querySelector('#twinDetails').textContent+='\n'+t(({'ZH-1500GF':'boilerPhoto','DIE CUT':'dieCutPhoto','A1-1':'a1Photo','A1-2':'a12Photo','C1-1':'c11Photo','C1-2':'c12Photo','T CUT 1':'tcutPhoto','F1-1':'f1Photo','G2-1':'g21Photo','G2-2':'g2Photo','B1-1':'b12Photo','B1-2':'b12Photo','B1-3':'b13Photo','B1-4':'b14Photo','E1-1':'e1Photo','E1-2':'e1Photo','Q2-1':'q21Photo','Q2-2':'q22Photo','Q2-3':'q23Photo','J1-1':'j11Photo','J1-2':'j12Photo','J1-3':'j13Photo','N1-1':'n11Photo','DESK-CUT':'cuttingDeskPhoto','GRINDER-CUT':'cuttingGrinderPhoto','D1-1':'d11Photo','WELDING':'weldingPhoto','L4-1':'l41Photo','PL-1':'rackPhoto','PL-2':'rackPhoto'})[referenceCode(item)] || 'photo');
+    if(s?.model && s.type==='equipment' && !restroom)dialog.querySelector('#twinDetails').textContent+='\n'+t(({'ZH-1500GF':'boilerPhoto','DIE CUT':'dieCutPhoto','A1-1':'a1Photo','A1-2':'a12Photo','C1-1':'c11Photo','C1-2':'c12Photo','T CUT 1':'tcutPhoto','F1-1':'f1Photo','G2-1':'g21Photo','G2-2':'g2Photo','B1-1':'b12Photo','B1-2':'b12Photo','B1-3':'b13Photo','B1-4':'b14Photo','E1-1':'e1Photo','E1-2':'e1Photo','Q2-1':'q21Photo','Q2-2':'q22Photo','Q2-3':'q23Photo','J1-1':'j11Photo','J1-2':'j12Photo','J1-3':'j13Photo','N1-1':'n11Photo','DESK-CUT':'cuttingDeskPhoto','GRINDER-CUT':'cuttingGrinderPhoto','D1-1':'d11Photo','WELDING':'weldingPhoto','L4-1':'l41Photo','PL-1':'rackPhoto','PL-2':'rackPhoto','M2-1':'photo'})[referenceCode(item)] || 'estimatedModel');
+    if(s?.cad)dialog.querySelector('#twinDetails').textContent+='\n'+(thai?'แนวเครื่อง 3D อิงแบบ S-HM · ฐาน 2D เดิม':'3D 依 S-HM 整線置中 · 原 2D 占地')+' '+s.cad.width+' × '+s.cad.height+' m';
     if(item && ['EVA 3','EVA3'].includes(referenceCode(item)))dialog.querySelector('#twinDetails').textContent+='\n'+t('eva3Deferred');
     if(item && referenceCode(item)==='DIE CUT' && !dieSite)dialog.querySelector('#twinDetails').textContent+='\n⚠ '+t('dieCutDisconnected');
     if(item && isRamp(item))dialog.querySelector('#twinDetails').textContent+='\n'+t(item.code==='RAMP-ANNEX-ENTRY'?'accessRamp':item.code==='RAMP-CONNECTOR'?'connectorNote':'ramp');
@@ -1198,7 +1212,7 @@
     const backdrop=document.createElement('button');backdrop.type='button';backdrop.className='twin-menu-backdrop';backdrop.hidden=true;
     backdrop.setAttribute('aria-label',t('closeControls'));shell.append(backdrop);
     for(const [name,key,selectors] of [
-      ['view','viewMenu',['#twinRotate','#twinOrbitLeft','#twinTiltUp','#twinTiltDown','#twinResetView','#twinTopView','#twinMinus','#twinPlus','#twinCameraStatus','#twinFocus']],
+      ['view','viewMenu',['#twinRotate','#twinOrbitLeft','#twinTiltUp','#twinTiltDown','#twinResetView','#twinTopView','#twinPerspective','#twinMinus','#twinPlus','#twinCameraStatus','#twinFocus']],
       ['display','displayMenu',['#twinEngine','#twinLabels','#twinLive','#twinRoof','#twinPhotoDirections','#twinRestroomCutaway','#twinEngineStatus']],
       ['info','infoMenu',['#twinObjects']]
     ]){
@@ -1253,7 +1267,12 @@
     for(const [value,key] of [['three','threeEngine'],['legacy','legacyEngine']]){const option=new Option('',value);option.dataset.twinText=key;engineSelect.add(option);}
     engineSelect.onchange=e=>switchEngine(e.target.value);engineLabel.append(engineTitle,engineSelect);dialog.querySelector('.twin-toolbar').prepend(engineLabel);
     const engineStatus=document.createElement('span');engineStatus.id='twinEngineStatus';engineStatus.className='twin-engine-status';engineStatus.setAttribute('role','status');dialog.querySelector('.twin-toolbar').append(engineStatus);
-    const topView=document.createElement('button');topView.id='twinTopView';topView.dataset.twinText='topView';topView.onclick=()=>{if(usingThree())threeView.top();};dialog.querySelector('.twin-toolbar').append(topView);
+    const perspectiveButton=document.createElement('button');
+    perspectiveButton.id='twinPerspective';perspectiveButton.dataset.twinText='perspective';
+    const setPerspective=value=>{perspective=value;threeView?.setPerspective(value);updateEngineInfo();};
+    perspectiveButton.onclick=()=>setPerspective(!perspective);
+    dialog.querySelector('.twin-toolbar').append(perspectiveButton);
+    const topView=document.createElement('button');topView.id='twinTopView';topView.dataset.twinText='topView';topView.onclick=()=>{if(usingThree()){setPerspective(false);threeView.top();}};dialog.querySelector('.twin-toolbar').append(topView);
     const liveLabel=document.createElement('label'),liveTitle=document.createElement('span'),liveSelect=document.createElement('select');
     liveTitle.dataset.twinText='live';liveSelect.id='twinLive';liveSelect.onchange=e=>selectLive(e.target.value);liveLabel.append(liveTitle,liveSelect);dialog.querySelector('.twin-toolbar').append(liveLabel);
     const roofButton=document.createElement('button');roofButton.id='twinRoof';roofButton.dataset.twinText='buildingRoof';roofButton.hidden=true;

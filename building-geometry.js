@@ -164,7 +164,13 @@
       for(const x of xs)box(x-.06,front-.06,r.rise,.12,.12,r.clearHeight,'#9caaa7','canopy-post');
       for(const y of [r.y,front])box(r.x,y-.07,top,r.width,.14,.14,r.color,'canopy-beam');
       for(const x of xs)box(x-.05,r.y,top,.10,r.axisDepth,.12,'#9caaa7','canopy-rafter');
-      if(roof)box(r.x,r.y,top+.14,r.width,r.height,.06,r.color,'canopy-roof');
+      // Secondary sections are illustrative. Keep the two recorded clearances and eave.
+      if(roof){
+        for(let i=0;i<=8;i++)box(r.x,r.y+i*r.axisDepth/8,top+.14,r.width,.065,.085,'#747f83','canopy-purlin');
+        box(r.x,r.y,top+.225,r.width,r.height,.06,'#aebbbf','canopy-roof');
+        for(let x=r.x+.25;x<r.x+r.width;x+=.5)box(x,r.y,top+.285,.036,r.height,.028,'#88969d','roof-rib');
+        box(r.x,r.y+r.height-.09,top+.1,r.width,.09,.18,'#596970','eave-channel');
+      }
     }
     return faces;
   }

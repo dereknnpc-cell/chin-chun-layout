@@ -1950,6 +1950,15 @@
       const p=[[x,y,z],[x2,y,z2],[x2,y2,z2],[x,y2,z],[x,y,z+1.05],[x2,y,z2+1.05],[x2,y2,z2+1.05],[x,y2,z+1.05]];
       for(const ids of [[0,3,2,1],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[4,5,6,7]])face(ids.map(j=>p[j]),cream,'dryer');
       face([[x+.12,y-.01,z+.22],[x2-.12,y-.01,z2+.22],[x2-.12,y-.01,z2+.78],[x+.12,y-.01,z+.78]],'#c9c3ae','dryer-access');
+      // Service doors and seam strips on the aisle side follow the oven arch.
+      const slope=(z2-z)/(x2-x);
+      const panel=(a,b,h,k,color,part,offset)=>{
+        const point=(u,v)=>[x+u,y2+offset,z+slope*u+v];
+        face([point(a,h),point(b,h),point(b,k),point(a,k)],color,part);
+      };
+      panel(.04,x2-x-.04,.06,.98,'#c6c6bd','oven-seam',.004);
+      panel(.065,x2-x-.065,.085,.955,'#e2e1d6','oven-door',.008);
+      panel(.19,.23,.38,.62,dark,'oven-latch',.016);
       box(x+.65,1.72,(z+z2)/2+1.05,.65,.8,.32,metal,'dryer-blower');
     }
     // Red railings along both sides of the upper walkway.
@@ -1985,12 +1994,16 @@
       }
       measuredBeam([x,1.05,z],[x,3.25,z],.08,dark,part+'-shaft');
       roller(x,z,rollRadius,part+'-roll');
+      for(const y of [1.24,3.04]){
+        measuredBeam([x,y,z],[x,y+.02,z],.15,blue,part+'-hub');
+        measuredBeam([x,y-.012,z],[x,y+.032,z],.09,metal,part+'-bearing');
+      }
       roller(x+.64,.85,.0825,part+'-guide');
       measuredBox(x-.30,3.18,.20,.60,.24,.38,cream,part+'-drive');
     }
     // Lower-X end: Ø1500 supply roll (axis 1 m), then the Ø1500
     // processing drum (axis 1.424 m), with guide rollers and a 1250 mm base.
-    rollStand(.70,1.0,.75,'unwind');
+    rollStand(.75,1.0,.75,'unwind');
     measuredBox(1.68,1.05,.02,1.25,2.20,.12,cream,'drum-base');
     for(const y of [1.08,3.10]){
       measuredBox(1.75,y,.14,.15,.15,1.80,cream,'drum-upright');

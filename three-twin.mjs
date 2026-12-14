@@ -41,6 +41,18 @@ export function geometryFromFaces(faces) {
   return {geometry,lines};
 }
 
+export function surfaceGroups(parts,paint,steel,glass) {
+  const groups=new Map();
+  for(const face of parts){
+    const metal=/(?:^|-)(?:roller|shaft|drum|chrome|steel|duct|piston|axle|bearing)(?:-|$)/i.test(face.part)
+      && !/belt|cover|frame|rubber|guard|support/i.test(face.part);
+    const surface=face.opacity<1?glass:metal?steel:paint;
+    if(!groups.has(surface))groups.set(surface,[]);
+    groups.get(surface).push(face);
+  }
+  return groups;
+}
+
 export function groupFaces(faces) {
   const groups=new Map();
   for(const face of faces){
@@ -139,9 +151,23 @@ export function createThreeTwin({canvas,onChange=()=>{},onPick=()=>{},onError=()
   renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.NoToneMapping;
   const scene=new THREE.Scene(),root=new THREE.Group(),camera=createCamera();scene.add(root);
-  scene.add(new THREE.HemisphereLight(0xf2f4df,0x526557,2.2));
-  const light=new THREE.DirectionalLight(0xffffff,1.5);light.position.set(-40,90,30);scene.add(light);
-  const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+  scene.add(new THREE.HemisphereLight(0xf5f8ff,0xb5aba0,1.85));
+  const light=new THREE.DirectionalLight(0xfff4df,1.75);
+  scene.add(light,light.target);
+  const fill=new THREE.DirectionalLight(0xdceaff,.65);
+  fill.position.set(1,.35,-.6);scene.add(fill);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate=false;
+  light.castShadow=true;
+  const resolution=Math.min(renderer.capabilities.maxTextureSize,window.innerWidth<=900?1024:2048);
+  light.shadow.mapSize.set(resolution,resolution);
+  light.shadow.normalBias=.018;
+  light.shadow.bias=-.00015;
+  light.shadow.intensity=.65;
+  const material=new THREE.MeshStandardMaterial({roughness:.82,vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+  const steel=material.clone();
+  steel.metalness=.48;steel.roughness=.31;
   const glassMaterial=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.24,depthWrite:false});
   const lineMaterial=new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.55});
   const controls=new OrbitControls(camera,canvas);
@@ -155,13 +181,25 @@ export function createThreeTwin({canvas,onChange=()=>{},onPick=()=>{},onError=()
   setOrientation(camera,controls.target);controls.update();
   let width=1,height=1,halfHeight=10,enabled=true,disposed=false,down=null,meshes=[],box=new THREE.Box3();
   const raycaster=new THREE.Raycaster();
+  const lens=new THREE.PerspectiveCamera(42,1,.025,2000);
+  let perspective=false;
+  function activeCamera(){
+    if(!perspective)return camera;
+    lens.aspect=width/height;
+    const distance=halfHeight/(camera.zoom*Math.tan(lens.fov*Math.PI/360));
+    lens.position.copy(camera.position).sub(controls.target).setLength(distance).add(controls.target);
+    lens.quaternion.copy(camera.quaternion);
+    lens.far=Math.max(2000,distance*4);
+    lens.updateProjectionMatrix();lens.updateMatrixWorld(true);
+    return lens;
+  }
   const changed=()=>onChange();controls.addEventListener('change',changed);
   const resetPointer=()=>{down=null;};
   const pointerDown=e=>{down={x:e.clientX,y:e.clientY,id:e.pointerId,button:e.button};};
   const pointerUp=e=>{
     const start=down;down=null;if(!enabled || !start || start.id!==e.pointerId || start.button!==0 || Math.hypot(e.clientX-start.x,e.clientY-start.y)>4)return;
     const rect=canvas.getBoundingClientRect();
-    raycaster.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2),camera);
+    raycaster.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2),activeCamera());
     const hit=raycaster.intersectObjects(meshes,false)[0];onPick(hit?.object.userData.cadId || null);
   };
   const contextLost=e=>{e.preventDefault();if(!disposed)onError(new Error('WebGL context lost'));};
@@ -174,16 +212,24 @@ export function createThreeTwin({canvas,onChange=()=>{},onPick=()=>{},onError=()
   }
   function setScene(faces) {
     clearGeometry();
-    for(const [id,allParts] of groupFaces(faces))for(const parts of [allParts.filter(f=>!(f.opacity<1)),allParts.filter(f=>f.opacity<1)]){
+    for(const [id,allParts] of groupFaces(faces))for(const [surface,parts] of surfaceGroups(allParts,material,steel,glassMaterial)){
       if(!parts.length)continue;
       const {geometry,lines}=geometryFromFaces(parts);
       if(!geometry.attributes.position.count){geometry.dispose();lines?.dispose();continue;}
-      const mesh=new THREE.Mesh(geometry,parts[0].opacity<1?glassMaterial:material);mesh.userData={cadId:id==='__site'?null:id,faceCount:parts.length};root.add(mesh);meshes.push(mesh);
+      const mesh=new THREE.Mesh(geometry,surface);mesh.userData={cadId:id==='__site'?null:id,faceCount:parts.length};root.add(mesh);meshes.push(mesh);
+      mesh.castShadow=surface!==glassMaterial && id!=='__site';
+      mesh.receiveShadow=surface!==glassMaterial;
       box.union(geometry.boundingBox);
       if(lines)root.add(new THREE.LineSegments(lines,lineMaterial));
     }
     root.updateMatrixWorld(true);
     if(box.isEmpty())box.set(new THREE.Vector3(0,0,-40),new THREE.Vector3(100,5,0));
+    const radius=Math.max(1,box.getSize(new THREE.Vector3()).length()*.53);
+    box.getCenter(light.target.position);
+    light.position.set(-.45,1,.32).normalize().multiplyScalar(radius*2).add(light.target.position);
+    Object.assign(light.shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius,near:.01,far:radius*4});
+    light.shadow.camera.updateProjectionMatrix();
+    renderer.shadowMap.needsUpdate=true;
   }
   function resize(w,h,dpr=1){
     if(w<=0 || h<=0)return;
@@ -198,17 +244,18 @@ export function createThreeTwin({canvas,onChange=()=>{},onPick=()=>{},onError=()
   return {
     element:renderer.domElement,
     setScene,resize,
-    render(){if(!disposed)renderer.render(scene,camera);},
+    setPerspective(value){perspective=value;onChange();},
+    render(){if(!disposed)renderer.render(scene,activeCamera());},
     fit(){halfHeight=fitCamera(camera,controls.target,box,width/height);controls.update();onChange();},
     orbit,tilt,
     setAngles(yaw,pitch){setOrientation(camera,controls.target,yaw,pitch,camera.position.distanceTo(controls.target));controls.update();onChange();},
     reset(){setOrientation(camera,controls.target);controls.update();onChange();},
     top(){setOrientation(camera,controls.target,-Math.PI/4,Math.PI/2-.000001,camera.position.distanceTo(controls.target));controls.update();onChange();},
     zoomBy(factor){camera.zoom=THREE.MathUtils.clamp(camera.zoom*factor,.25,12);camera.updateProjectionMatrix();onChange();},
-    project(point){return projectPoint(camera,point,width,height);},
+    project(point){return projectPoint(perspective?lens:camera,point,width,height);},
     state(){const a=cameraAngles(camera,controls.target);return {yaw:a.yaw*180/Math.PI,pitch:a.pitch*180/Math.PI,zoom:camera.zoom,objects:meshes.length,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls};},
     setEnabled(value){if(enabled!==value){if(value)controls.connect(canvas);else controls.disconnect();}enabled=value;controls.enabled=value;renderer.domElement.hidden=!value;down=null;touch.reset();},
-    dispose(){if(disposed)return;disposed=true;touch.dispose();controls.removeEventListener('change',changed);controls.dispose();clearGeometry();material.dispose();glassMaterial.dispose();lineMaterial.dispose();renderer.domElement.removeEventListener('webglcontextlost',contextLost);renderer.dispose();renderer.domElement.remove();canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',resetPointer);}
+    dispose(){if(disposed)return;disposed=true;touch.dispose();controls.removeEventListener('change',changed);controls.dispose();clearGeometry();material.dispose();steel.dispose();light.shadow.dispose();glassMaterial.dispose();lineMaterial.dispose();renderer.domElement.removeEventListener('webglcontextlost',contextLost);renderer.dispose();renderer.domElement.remove();canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',resetPointer);}
   };
 }
 

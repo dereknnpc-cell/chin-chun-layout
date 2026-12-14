@@ -144,8 +144,21 @@
     for(const y of [.36,3.46])box(2.14,y,.98,.77,.10,.45,red,'red-side-cover');
     for(const x of [.32,1.02,1.70])tube([x,.47,1.05],[x,3.50,1.05],.16,'#c3bc9c','fixed-discharge-roller',24);
     box(.19,.36,.75,1.77,3.27,.10,cream,'discharge-support');
+    // Estimated side rails and journals connect the three photographed rollers to the bed.
+    for(const y of [.37,3.50]){
+      box(.19,y,.85,1.77,.10,.15,cream,'roller-support');
+      for(const x of [.32,1.02,1.70]){
+        box(x-.085,y,.98,.17,.10,.14,dark,'bearing-block');
+        tube([x,y-.012,1.05],[x,y+.112,1.05],.046,steel,'roller-shaft',16);
+      }
+    }
     for(const x of [2.96,3.24,3.52])tube([x,.47,.96],[x,3.50,.96],.035,steel,'feed-roller');
     box(3.58,.40,.90,1.25,3.16,.08,wood,'wood-feed-table');
+    for(const y of [.40,3.46]){
+      box(2.94,y,.82,1.89,.10,.08,cream,'feed-support');
+      box(3.62,y,.10,.08,.10,.72,cream,'table-leg');
+      box(2.94,y,.90,.64,.10,.09,cream,'feed-bearing');
+    }
     box(3.02,.19,.12,1.77,.18,.72,cream,'control-console');
     box(3.09,.17,.30,1.61,.018,.46,'#657368','control-panel');
     for(const x of [3.22,3.62,4.02,4.40]){

@@ -6969,6 +6969,7 @@
       cloned.id = `equipment_${Date.now()}${suffix ? `_${suffix}` : ""}`;
       suffix += 1;
     } while (findItemRecord(cloned.id));
+    cloned.photoModelCode ||= item.code;
     cloned.code = `${item.code || item.name || "設備"}-COPY`;
     cloned.x = Math.round((Number(item.x) + 1) * 1e6) / 1e6;
     cloned.y = Math.round((Number(item.y) + 1) * 1e6) / 1e6;
@@ -7022,6 +7023,7 @@
       layoutData.mezzanine_2f.zones.push(cloned);
     } else {
       // Equipment / Columns
+      if (rec.type === "equipment") cloned.photoModelCode ||= item.code;
       cloned.code = `${item.code}-COPY`;
       cloned.x += 1.0;
       cloned.y += 1.0;

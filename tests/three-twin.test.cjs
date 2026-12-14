@@ -42,6 +42,24 @@ function setup(){
   return {window,api:window.__test,elements,dialog,ctx,canvas,prepare(d){window.__test.prepare(d,dialog,canvas,ctx);}};
 }
 
+test('legacy M2 body stays centred under the full S-HM line without changing CAD',()=>{
+  const t=setup(),item={id:'line',code:'M2-1',width:25,height:4.3,x:4.85,y:15.2};
+  t.prepare(freeze({equipment:[item]}));
+  const s=t.api.scene()[0],xs=s.model.flatMap(f=>f.points.map(p=>p[0]));
+  near(Math.max(...xs)-Math.min(...xs),31.3);
+  near(s.item.x+s.item.width/2,item.x+12.5);
+  assert.equal(s.cad,item);
+  assert.equal(s.model.filter(f=>f.part==='oven-door').length,10);
+  t.api.layout({equipment:[{...item,m2_length_3130_20261105:true}]});
+  assert.equal(t.api.scene()[0].item.width,25);
+});
+test('metal, glass and painted parts remain independent within one selectable machine',()=>{
+  const parts=[{part:'feed-roller'},{part:'roller-frame'},{part:'glass',opacity:.24},{part:'shaft'}];
+  const surfaces=adapter.surfaceGroups(parts,'paint','metal','glass');
+  assert.deepEqual(surfaces.get('metal'),[parts[0],parts[3]]);
+  assert.deepEqual(surfaces.get('paint'),[parts[1]]);
+  assert.deepEqual(surfaces.get('glass'),[parts[2]]);
+});
 test('CAD-to-Three coordinate conversion roundtrips without changing distances or elevations',()=>{
   for(const p of [[0,0,0],[35,40,1],[100,59,1.5],[-6,3,4.4]])assert.deepEqual(adapter.toCad(adapter.toWorld(p)),p);
   assert.deepEqual(adapter.toWorld([35,40,1]),[35,1,40]);
